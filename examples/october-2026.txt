@@ -1,0 +1,13 @@
+October 2026
+Earnings
+Basic Pay: 25,000
+HRA: 10,000
+Special Allowance: 8,000
+Total Earnings: 43,000
+Deductions
+PF: 3,000
+PF Arrears: 560
+Professional Tax: 200
+TDS: 1,500
+Total Deductions: 5,260
+Net Pay: 37,740
