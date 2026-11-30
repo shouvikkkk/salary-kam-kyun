@@ -1,0 +1,7 @@
+component,amount,type
+Basic Pay,30000,earning
+HRA,12000,earning
+Special Allowance,8000,earning
+PF,3000,deduction
+Professional Tax,200,deduction
+Net Pay,46800,net
