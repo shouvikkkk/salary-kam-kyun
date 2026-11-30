@@ -1,0 +1,12 @@
+September 2026
+Earnings
+Basic Pay: 25,000
+HRA: 10,000
+Special Allowance: 8,000
+Total Earnings: 43,000
+Deductions
+PF: 1,800
+Professional Tax: 200
+TDS: 1,500
+Total Deductions: 3,500
+Net Pay: 39,500
