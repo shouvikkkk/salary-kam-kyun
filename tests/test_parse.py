@@ -102,5 +102,48 @@ class TestParsePayslipCsv(unittest.TestCase):
         self.assertEqual(slip.deductions["PF"], Decimal("1800"))
 
 
+class TestRealWorldLabels(unittest.TestCase):
+    def test_gross_earnings_and_net_payable(self):
+        slip = parse_payslip(
+            "Basic Pay: 25000\nHRA: 10000\nGross Earnings: 35000\n"
+            "PF: 1800\nNet Salary Payable: 33200\n")
+        self.assertEqual(slip.gross, Decimal("35000"))
+        self.assertEqual(slip.net, Decimal("33200"))
+        self.assertEqual(slip.computed_net(), Decimal("33200"))
+        self.assertNotIn("Gross Earnings", slip.earnings)
+        self.assertNotIn("Net Salary Payable", slip.earnings)
+
+    def test_total_gross_and_take_home_salary(self):
+        slip = parse_payslip(
+            "Basic Pay: 25000\nTotal Gross: 25000\nPF: 1800\n"
+            "Take Home Salary: 23200\n")
+        self.assertEqual(slip.gross, Decimal("25000"))
+        self.assertEqual(slip.net, Decimal("23200"))
+        self.assertEqual(slip.computed_net(), Decimal("23200"))
+
+    def test_employer_pf_ignored(self):
+        slip = parse_payslip(
+            "Basic Pay: 25000\nHRA: 10000\nEmployer PF: 1800\nPF: 1800\n")
+        self.assertNotIn("Employer PF", slip.earnings)
+        self.assertNotIn("Employer PF", slip.deductions)
+        self.assertEqual(slip.computed_net(), Decimal("33200"))
+
+    def test_equals_separator(self):
+        slip = parse_payslip("Basic Pay = 25000\nHRA = 10000\nPF = 1800\n")
+        self.assertEqual(slip.earnings["Basic"], Decimal("25000"))
+        self.assertEqual(slip.deductions["PF"], Decimal("1800"))
+        self.assertEqual(slip.computed_net(), Decimal("33200"))
+
+    def test_csv_type_before_amount(self):
+        text = ("component,type,amount\nBasic Pay,earning,25000\n"
+                "PF,deduction,1800\n")
+        slip = parse_payslip(text)
+        self.assertEqual(slip.earnings["Basic"], Decimal("25000"))
+        self.assertEqual(slip.deductions["PF"], Decimal("1800"))
+
+    def test_basic_plus_da_alias(self):
+        self.assertEqual(canonical_name("Basic + DA"), "Basic + DA")
+
+
 if __name__ == "__main__":
     unittest.main()
