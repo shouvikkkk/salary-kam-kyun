@@ -41,6 +41,7 @@ ALIASES = {
     "recovery": "Recovery", "advance recovery": "Recovery",
     "loan": "Loan", "loan recovery": "Loan",
     "pf arrears": "PF Arrears", "epf arrears": "PF Arrears",
+    "basic + da": "Basic + DA", "basic+da": "Basic + DA",
 }
 
 DEDUCTION_NAMES = {
@@ -48,10 +49,17 @@ DEDUCTION_NAMES = {
 }
 
 GROSS_NAMES = {"total earnings", "gross", "gross pay", "gross salary",
-               "total earning", "earnings total"}
+               "total earning", "earnings total", "gross earnings",
+               "total gross", "gross total", "gross amount"}
 DEDUCTION_TOTAL_NAMES = {"total deductions", "total deduction", "deductions total"}
 NET_NAMES = {"net pay", "net salary", "take home", "take-home", "net",
-             "amount credited", "in hand", "in-hand"}
+             "amount credited", "in hand", "in-hand", "net salary payable",
+             "take home salary", "take home pay", "net payable", "net amount"}
+
+# The employer's share of PF/ESI is not the employee's earning or
+# deduction, so these lines are ignored rather than counted.
+IGNORED_NAMES = {"employer pf", "employer epf", "employer contribution",
+                 "employers pf", "employer esi", "employer esic"}
 
 
 def canonical_name(name):
@@ -105,7 +113,9 @@ class Payslip:
 
 
 def _place(slip, raw_name, amount, side=None):
-    lowered = re.sub(r"\s+", " ", raw_name.strip().lower())
+    lowered = re.sub(r"\s+", " ", raw_name.strip().lower()).strip(":").strip()
+    if lowered in IGNORED_NAMES:
+        return
     if lowered in GROSS_NAMES:
         slip.gross = amount
         return
@@ -126,19 +136,32 @@ def _parse_csv(text, slip):
     rows = [r for r in csv.reader(io.StringIO(text)) if any(c.strip() for c in r)]
     if not rows:
         return False
-    # Heuristic: CSV if most rows have >=2 cells and the 2nd cell parses as money.
-    money_rows = sum(1 for r in rows if len(r) >= 2 and parse_amount(r[1]) is not None)
+    # Column order: component,amount,type unless a header row says
+    # otherwise (exports also come as component,type,amount).
+    name_i, amount_i, type_i = 0, 1, 2
+    header = [c.strip().lower() for c in rows[0]]
+    name_cols = ("component", "name", "item")
+    if "amount" in header and any(h in name_cols for h in header):
+        name_i = next(i for i, h in enumerate(header) if h in name_cols)
+        amount_i = header.index("amount")
+        type_i = header.index("type") if "type" in header else None
+        rows = rows[1:]
+        if not rows:
+            return False
+    # Heuristic: CSV if most rows have an amount cell that parses as money.
+    money_rows = sum(1 for r in rows
+                     if len(r) > amount_i and parse_amount(r[amount_i]) is not None)
     if money_rows < max(1, len(rows) // 2):
         return False
     for row in rows:
-        if len(row) < 2:
+        if len(row) <= max(name_i, amount_i):
             continue
-        amount = parse_amount(row[1])
+        amount = parse_amount(row[amount_i])
         if amount is None:
             continue  # header row
         side = None
-        if len(row) >= 3:
-            t = row[2].strip().lower()
+        if type_i is not None and len(row) > type_i:
+            t = row[type_i].strip().lower()
             if t in ("deduction", "deductions", "ded", "d"):
                 side = "deduction"
             elif t in ("earning", "earnings", "earn", "e"):
@@ -146,11 +169,11 @@ def _parse_csv(text, slip):
             elif t == "net":
                 slip.net = amount
                 continue
-        _place(slip, row[0], amount, side)
+        _place(slip, row[name_i], amount, side)
     return True
 
 
-_LINE_RE = re.compile(r"^(.+?)\s*[:\-–]\s*(.+)$")
+_LINE_RE = re.compile(r"^(.+?)\s*[:\-–=]\s*(.+)$")
 _BARE_RE = re.compile(r"^(.+?)\s+([₹(]?[\d][\d,\.]*\s*(?:/-)?\)?)$")
 
 
