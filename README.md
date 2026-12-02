@@ -58,9 +58,12 @@ everything runs on your own computer and your salary details never leave it.
    Net Pay: 39,500
    ```
 
-   CSV also works (`component,amount,type` — see `examples/payslip.csv`).
+   CSV also works (`component,amount,type` — see `examples/payslip.csv`;
+   `component,type,amount` is fine too, the header decides).
    Amounts can have commas, `Rs`, `₹`, or `/-`; names like `BASIC PAY`,
-   `EPF`, `Income Tax` are understood.
+   `EPF`, `Income Tax` are understood, totals like `Gross Earnings` and
+   `Net Salary Payable` are recognised, and `Employer PF` lines are
+   ignored (that money is not part of your take-home).
 
 2. Run:
 
@@ -126,8 +129,9 @@ with no account and no upload of your salary details.
 python -m unittest discover -s tests
 ```
 
-45 tests cover messy amounts (Indian digit grouping, `₹`, `/-`,
-parentheses), component aliases, CSV and text formats, the PF patterns,
+54 tests cover messy amounts (Indian digit grouping, `₹`, `/-`,
+parentheses), component aliases, real-world total labels, employer
+contribution lines, CSV column orders, text formats, the PF patterns,
 arithmetic checks, the EPF-ceiling story, loss-of-pay estimation, and
 the CLI exit codes.
 
