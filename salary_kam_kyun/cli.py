@@ -82,7 +82,7 @@ def _render_compare(report, old, new):
     return "\n".join(lines)
 
 
-def _report_dict(report):
+def _report_dict(report, findings=()):
     return {
         "old_label": report.old_label,
         "new_label": report.new_label,
@@ -97,6 +97,10 @@ def _report_dict(report):
              "new": str(c.new), "delta": str(c.delta),
              "one_time": c.one_time, "explanation": c.explanation}
             for c in report.causes
+        ],
+        "findings": [
+            {"slip": name, "severity": f.severity, "message": f.message}
+            for name, f in findings
         ],
     }
 
@@ -160,11 +164,20 @@ def main(argv=None):
     if old is None or new is None:
         return 2
     report = compare(old, new)
+    findings = []
+    for slip, name in ((old, report.old_label or "last month"),
+                       (new, report.new_label or "this month")):
+        slip_findings = check_arithmetic(slip)
+        pf = check_pf(slip)
+        if pf:
+            slip_findings = slip_findings + [pf]
+        findings.extend((name, f) for f in slip_findings)
     if args.format == "json":
-        print(json.dumps(_report_dict(report), indent=2))
+        print(json.dumps(_report_dict(report, findings), indent=2))
     else:
         print(_render_compare(report, old, new))
-    return 0 if report.unexplained == 0 else 1
+    warned = any(f.severity == "warn" for _, f in findings)
+    return 1 if report.unexplained != 0 or warned else 0
 
 
 if __name__ == "__main__":
