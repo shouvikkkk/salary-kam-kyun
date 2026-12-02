@@ -5,4 +5,4 @@ difference in plain words, with checks for common Indian payroll
 patterns (EPF wage ceiling, loss-of-pay proration, one-time arrears).
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
