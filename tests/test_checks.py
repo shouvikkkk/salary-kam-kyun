@@ -85,5 +85,13 @@ class TestCheckPf(unittest.TestCase):
         self.assertEqual(f.severity, "ok")
 
 
+class TestCombinedBasicDa(unittest.TestCase):
+    def test_pf_check_runs_on_combined_line(self):
+        s = slip("Basic + DA: 25000\nHRA: 10000\nPF: 3000\n")
+        f = check_pf(s)
+        self.assertIsNotNone(f)
+        self.assertEqual(f.severity, "ok")
+
+
 if __name__ == "__main__":
     unittest.main()
