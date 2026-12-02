@@ -43,12 +43,21 @@ PATTERN_WORDS = {
 }
 
 
+def basic_da(slip):
+    """(Basic, DA) for the PF check; a combined 'Basic + DA' line counts
+    as the full wage amount when there is no separate Basic line."""
+    basic = slip.earnings.get("Basic", Decimal("0"))
+    da = slip.earnings.get("DA", Decimal("0"))
+    if basic == 0 and "Basic + DA" in slip.earnings:
+        return slip.earnings["Basic + DA"], Decimal("0")
+    return basic, da
+
+
 def check_pf(slip):
     pf = slip.deductions.get("PF")
     if pf is None:
         return None
-    basic = slip.earnings.get("Basic", Decimal("0"))
-    da = slip.earnings.get("DA", Decimal("0"))
+    basic, da = basic_da(slip)
     if basic == 0:
         return Finding("warn", "PF is deducted but no Basic pay line was found, "
                                "so the 12% check could not run.")
