@@ -46,5 +46,36 @@ class TestCli(unittest.TestCase):
         self.assertEqual(main(["check", empty]), 2)
 
 
+class TestCompareExitCodes(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.old = os.path.join(self.dir, "old.txt")
+        self.new = os.path.join(self.dir, "new.txt")
+        with open(self.old, "w") as f:
+            f.write("Basic: 25000\nPF: 1800\nNet Pay: 23200\n")
+        with open(self.new, "w") as f:
+            f.write("Basic: 25000\nPF: 999\nNet Pay: 24001\n")
+
+    def test_compare_exit_one_when_pf_warns(self):
+        # Difference is fully explained by the PF change, but PF 999
+        # matches no known pattern, so the check warns -> exit 1.
+        import io
+        from contextlib import redirect_stdout
+        with redirect_stdout(io.StringIO()):
+            code = main(["compare", self.old, self.new])
+        self.assertEqual(code, 1)
+
+    def test_compare_json_includes_findings(self):
+        import io
+        from contextlib import redirect_stdout
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["compare", self.old, self.new, "--format", "json"])
+        self.assertEqual(code, 1)
+        data = json.loads(buf.getvalue())
+        self.assertTrue(
+            any(f["severity"] == "warn" for f in data["findings"]))
+
+
 if __name__ == "__main__":
     unittest.main()
