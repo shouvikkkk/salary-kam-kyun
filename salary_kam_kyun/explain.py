@@ -9,7 +9,7 @@ TDS jumps); anything else gets an honest generic line.
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from .checks import OLD_CEILING, NEW_CEILING, PF_RATE
+from .checks import OLD_CEILING, NEW_CEILING, PF_RATE, basic_da
 
 ONE_TIME_EARNINGS = {"Bonus", "Incentive", "Arrears"}
 ONE_TIME_DEDUCTIONS = {"PF Arrears", "Recovery"}
@@ -50,8 +50,7 @@ def _fmt(amount):
 
 
 def _pf_explanation(old_pf, new_pf, new_slip):
-    basic = new_slip.earnings.get("Basic", Decimal("0"))
-    da = new_slip.earnings.get("DA", Decimal("0"))
+    basic, da = basic_da(new_slip)
     wages = basic + da
     if old_pf == 0:
         return ("PF deduction is new this month. Since 17 Sep 2026 the EPF "
