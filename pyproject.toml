@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "salary-kam-kyun"
-version = "0.1.0"
+version = "0.2.0"
 description = "Find out why this month's salary is less — compares two payslips and explains every rupee difference in plain words."
 readme = "README.md"
 requires-python = ">=3.10"
