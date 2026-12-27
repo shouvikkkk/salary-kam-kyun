@@ -2,14 +2,16 @@
 
 Every changed line becomes a "cause" with its rupee impact on take-home
 pay. Known Indian payroll patterns get a specific explanation (EPF wage
-ceiling change, new PF coverage, loss-of-pay proration, one-time arrears,
-TDS jumps); anything else gets an honest generic line.
+ceiling change, new PF coverage, ESI starting/stopping at the Rs 21,000
+coverage limit, loss-of-pay proration, one-time arrears, TDS jumps);
+anything else gets an honest generic line.
 """
 
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from .checks import OLD_CEILING, NEW_CEILING, PF_RATE, basic_da
+from .checks import (ESI_CEILING, OLD_CEILING, NEW_CEILING, PF_RATE,
+                     basic_da)
 
 ONE_TIME_EARNINGS = {"Bonus", "Incentive", "Arrears"}
 ONE_TIME_DEDUCTIONS = {"PF Arrears", "Recovery"}
@@ -73,6 +75,31 @@ def _pf_explanation(old_pf, new_pf, new_slip):
             "or a switch to the capped pattern.")
 
 
+def _esi_explanation(old_esi, new_esi, new_slip):
+    if old_esi == 0:
+        return ("ESI deduction is new this month. ESI covers employees "
+                "earning up to Rs 21,000 a month: you pay 0.75% of wages "
+                "and your employer adds 3.25% on top, for medical care "
+                "and cash benefits for you and your family. If you just "
+                "joined or your pay came within the limit, this is "
+                "expected — check you got your ESI (IP) number.")
+    if new_esi == 0:
+        return ("ESI stopped this month. That usually means your wages "
+                "went above the Rs 21,000 coverage limit and a new "
+                "contribution period started (April or October), so you "
+                "moved out of ESI. Your take-home rises, but the ESI "
+                "medical cover ends too — ask payroll what replaces it.")
+    if new_slip.computed_gross() > ESI_CEILING:
+        return ("ESI changed with your wages (your share is 0.75%). Your "
+                "gross is now above the Rs 21,000 coverage limit, but "
+                "ESI continues until the current contribution period "
+                "ends (September or March) if you crossed the limit "
+                "after it started.")
+    return ("ESI changed with your wages: your share is 0.75% of wages, "
+            "so it rises and falls with your pay. Your employer adds "
+            "3.25% on top; that part never comes out of your salary.")
+
+
 def _detect_lop(old, new):
     old_basic = old.earnings.get("Basic")
     new_basic = new.earnings.get("Basic")
@@ -102,6 +129,8 @@ def compare(old, new):
                                  else ONE_TIME_DEDUCTIONS)
         if component == "PF":
             explanation = _pf_explanation(old_v, new_v, new)
+        elif component == "ESI":
+            explanation = _esi_explanation(old_v, new_v, new)
         elif component == "PF Arrears" or component == "Arrears":
             explanation = ("Arrears are a one-time back-dated adjustment. "
                            "When the EPF ceiling changed on 17 Sep 2026, many "

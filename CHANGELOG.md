@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0 — 2026-12-27
+
+ESI is checked and explained, not just recognised.
+
+- New ESI check on each slip: your share is 0.75% of wages, rounded up
+  to the next rupee. It accepts both amounts payrolls use — gross pay,
+  and "wages" under the Code on Social Security (total pay without HRA,
+  conveyance and overtime, never below half of total pay) — and warns
+  only when ESI matches neither. Before this, an ESI of Rs 500 on
+  Rs 18,000 gross passed silently; it should be Rs 135 (gross) or
+  Rs 90 (code wages).
+- If ESI is close to 4% of gross, the warning says it looks like your
+  0.75% plus the employer's 3.25% together — the employer's share
+  should not come out of your salary.
+- ESI above the Rs 21,000 coverage limit is a note, not a warning:
+  crossing the limit after a contribution period starts (April or
+  October) keeps ESI running until that period ends.
+- `compare` explains ESI starting (new coverage, check your IP number),
+  stopping (wages crossed Rs 21,000 and a new period started — medical
+  cover ends too), and changing with wages.
+
 ## 0.2.0 — 2026-12-02
 
 Real payslip labels no longer triple your salary.

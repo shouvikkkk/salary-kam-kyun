@@ -25,13 +25,21 @@ month's and compare every line" — is exactly what this tool does for you.
   - **PF up because of the EPF ceiling change** (Rs 15,000 → Rs 25,000,
     17 Sep 2026), including the one-time arrears that followed.
   - **New PF deduction** — you were brought under EPF coverage.
+  - **ESI starting, changing or stopping** — ESI covers wages up to
+    Rs 21,000 a month (your share 0.75%, employer adds 3.25%). Crossing
+    the limit mid-period keeps ESI running until the period ends
+    (September or March); it stops when a new period starts.
   - **Loss of pay** — if all your earnings shrank by the same fraction,
     it estimates how many unpaid days that fits.
   - **One-time payments** — bonus/incentive paid last month, arrears,
     recoveries — marked so you don't expect them every month.
   - **TDS jumps** — flagged with what usually causes them.
-- Checks each slip's own maths (earnings − deductions = net pay) and
-  whether PF matches 12% of Basic + DA, capped or full.
+- Checks each slip's own maths (earnings − deductions = net pay),
+  whether PF matches 12% of Basic + DA (capped or full), and whether
+  ESI matches your 0.75% share — on gross pay, or on "wages" as the new
+  labour code defines them (total pay without HRA, conveyance and
+  overtime, never below half of total pay). If ESI looks like your
+  share plus the employer's 3.25% together, it says so.
 - Tells you honestly if part of the difference is **unexplained** —
   usually a line you forgot to type.
 
@@ -86,7 +94,7 @@ everything runs on your own computer and your salary details never leave it.
    [OK ] (October 2026) PF Rs 3,000 = 12% of your full Basic + DA. That is a normal pattern.
    ```
 
-   To check a single payslip's maths and PF, run
+   To check a single payslip's maths, PF and ESI, run
    `python -m salary_kam_kyun check october.txt`.
    Add `--format json` to either command for machine-readable output.
 
@@ -102,11 +110,11 @@ unexplained or a check warned, `2` = input problem.
   regime, declarations and proofs. The tool flags TDS jumps and tells
   you what usually causes them; for the exact tax maths, ask payroll
   for the calculation sheet.
-- **It never declares a legal violation.** The PF check only says which
-  common pattern your deduction matches (capped at Rs 15,000 / capped
-  at Rs 25,000 / full Basic). "Does not match" means *ask payroll*,
-  not *your employer broke the law* — voluntary PF above the ceiling
-  is legal and common.
+- **It never declares a legal violation.** The PF and ESI checks only
+  say which common pattern your deduction matches. "Does not match"
+  means *ask payroll*, not *your employer broke the law* — voluntary PF
+  above the ceiling is legal and common, and ESI above Rs 21,000 is
+  normal until the contribution period ends.
 - **Loss-of-pay days are an estimate** on a 30-day basis. Employers
   differ (calendar days vs fixed 30); treat it as a clue, then confirm
   with your attendance record.
@@ -119,8 +127,8 @@ unexplained or a check warned, `2` = input problem.
 Salary dashboards chart your pay history; paystub converters turn PDFs
 into spreadsheets; AI skills summarise a slip if you paste it into a
 chatbot. None of them takes two months, applies the Indian payroll
-rules (PF 12% and the two ceilings, PT cap, loss-of-pay proration,
-arrears), and accounts for the difference rupee by rupee — offline,
+rules (PF 12% and the two ceilings, ESI 0.75% and the Rs 21,000 limit,
+PT cap, loss-of-pay proration, arrears), and accounts for the difference rupee by rupee — offline,
 with no account and no upload of your salary details.
 
 ## Tests
@@ -129,10 +137,12 @@ with no account and no upload of your salary details.
 python -m unittest discover -s tests
 ```
 
-54 tests cover messy amounts (Indian digit grouping, `₹`, `/-`,
+65 tests cover messy amounts (Indian digit grouping, `₹`, `/-`,
 parentheses), component aliases, real-world total labels, employer
 contribution lines, CSV column orders, text formats, the PF patterns,
-arithmetic checks, the EPF-ceiling story, loss-of-pay estimation, and
+arithmetic checks, the EPF-ceiling story, ESI on gross and on
+code wages (including the 50% floor and the employer-share hint),
+loss-of-pay estimation, and
 the CLI exit codes.
 
 ## Licence

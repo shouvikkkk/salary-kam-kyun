@@ -2,7 +2,8 @@ import unittest
 from decimal import Decimal
 
 from salary_kam_kyun.parse import parse_payslip
-from salary_kam_kyun.checks import check_arithmetic, check_pf, pf_pattern
+from salary_kam_kyun.checks import (check_arithmetic, check_esi,
+                                   check_pf, esi_wage_bases, pf_pattern)
 
 
 def slip(text):
@@ -91,6 +92,60 @@ class TestCombinedBasicDa(unittest.TestCase):
         f = check_pf(s)
         self.assertIsNotNone(f)
         self.assertEqual(f.severity, "ok")
+
+
+
+class TestEsiCheck(unittest.TestCase):
+    def test_on_gross_ok(self):
+        # Gross 18000, 0.75% = 135 exactly.
+        s = slip("Basic: 12000\nHRA: 6000\nESI: 135\n")
+        f = check_esi(s)
+        self.assertEqual(f.severity, "ok")
+        self.assertIn("gross", f.message)
+
+    def test_on_code_wages_ok(self):
+        # Code wages = 18000 - 6000 HRA = 12000; 0.75% = 90.
+        s = slip("Basic: 12000\nHRA: 6000\nESI: 90\n")
+        f = check_esi(s)
+        self.assertEqual(f.severity, "ok")
+        self.assertIn("labour code", f.message)
+
+    def test_code_wages_floor_half_of_total(self):
+        # HRA is most of pay: code wages cannot go below 50% of 20000.
+        s = slip("Basic: 6000\nHRA: 14000\nESI: 75\n")
+        self.assertEqual(esi_wage_bases(s),
+                         (Decimal("20000"), Decimal("10000")))
+        self.assertEqual(check_esi(s).severity, "ok")
+
+    def test_rounded_up_to_next_rupee(self):
+        # Gross 17500 x 0.75% = 131.25, rounded up to 132.
+        s = slip("Basic: 17500\nESI: 132\n")
+        self.assertEqual(check_esi(s).severity, "ok")
+
+    def test_wrong_amount_warns(self):
+        s = slip("Basic: 12000\nHRA: 6000\nESI: 500\n")
+        f = check_esi(s)
+        self.assertEqual(f.severity, "warn")
+        self.assertIn("Rs 135", f.message)
+        self.assertIn("Rs 90", f.message)
+
+    def test_employer_share_included_hint(self):
+        # 4% of 18000 = 720: employee + employer shares together.
+        s = slip("Basic: 18000\nESI: 720\n")
+        f = check_esi(s)
+        self.assertEqual(f.severity, "warn")
+        self.assertIn("employer's share", f.message)
+
+    def test_above_ceiling_still_ok_with_note(self):
+        # Gross 24000 > 21000 limit; 0.75% = 180. Mid-period crossing
+        # keeps ESI running, so this is a note, not a warning.
+        s = slip("Basic: 24000\nESI: 180\n")
+        f = check_esi(s)
+        self.assertEqual(f.severity, "ok")
+        self.assertIn("21,000", f.message)
+
+    def test_no_esi_no_finding(self):
+        self.assertIsNone(check_esi(slip("Basic: 12000\nPF: 1440\n")))
 
 
 if __name__ == "__main__":

@@ -105,5 +105,34 @@ class TestOtherCauses(unittest.TestCase):
         self.assertEqual(impacts, sorted(impacts, reverse=True))
 
 
+
+class TestEsiExplanation(unittest.TestCase):
+    def _esi_cause(self, old_text, new_text):
+        report = compare(parse_payslip(old_text), parse_payslip(new_text))
+        causes = [c for c in report.causes if c.component == "ESI"]
+        self.assertEqual(len(causes), 1)
+        return causes[0]
+
+    def test_esi_new(self):
+        c = self._esi_cause(
+            "Basic: 18000\nNet Pay: 18000\n",
+            "Basic: 18000\nESI: 135\nNet Pay: 17865\n")
+        self.assertIn("new this month", c.explanation)
+        self.assertIn("0.75%", c.explanation)
+
+    def test_esi_stopped(self):
+        c = self._esi_cause(
+            "Basic: 20000\nESI: 150\nNet Pay: 19850\n",
+            "Basic: 23000\nNet Pay: 23000\n")
+        self.assertIn("stopped", c.explanation)
+        self.assertIn("21,000", c.explanation)
+
+    def test_esi_changed_above_ceiling(self):
+        c = self._esi_cause(
+            "Basic: 20000\nESI: 150\nNet Pay: 19850\n",
+            "Basic: 24000\nESI: 180\nNet Pay: 23820\n")
+        self.assertIn("contribution period", c.explanation)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -14,7 +14,7 @@ import sys
 from decimal import Decimal
 
 from . import __version__
-from .checks import check_arithmetic, check_pf
+from .checks import check_arithmetic, check_esi, check_pf
 from .explain import compare
 from .parse import parse_payslip
 
@@ -28,6 +28,15 @@ def _read(path):
         except UnicodeDecodeError:
             continue
     return raw.decode("latin-1", errors="replace")
+
+
+def _findings(slip):
+    findings = check_arithmetic(slip)
+    for check in (check_pf, check_esi):
+        finding = check(slip)
+        if finding:
+            findings = findings + [finding]
+    return findings
 
 
 def _fmt(amount):
@@ -72,11 +81,7 @@ def _render_compare(report, old, new):
                      "take-home difference — a component may be missing "
                      "from one of the files.")
     for slip, name in ((old, old_name), (new, new_name)):
-        findings = check_arithmetic(slip)
-        pf = check_pf(slip)
-        if pf:
-            findings = findings + [pf]
-        for f in findings:
+        for f in _findings(slip):
             mark = "OK " if f.severity == "ok" else "WARN"
             lines.append(f"[{mark}] ({name}) {f.message}")
     return "\n".join(lines)
@@ -131,7 +136,7 @@ def main(argv=None):
     cmp_p.add_argument("old")
     cmp_p.add_argument("new")
     cmp_p.add_argument("--format", choices=("text", "json"), default="text")
-    chk_p = sub.add_parser("check", help="check one payslip's maths and PF")
+    chk_p = sub.add_parser("check", help="check one payslip's maths, PF and ESI")
     chk_p.add_argument("file")
     chk_p.add_argument("--format", choices=("text", "json"), default="text")
     args = parser.parse_args(argv)
@@ -140,10 +145,7 @@ def main(argv=None):
         slip = _load(args.file)
         if slip is None:
             return 2
-        findings = check_arithmetic(slip)
-        pf = check_pf(slip)
-        if pf:
-            findings = findings + [pf]
+        findings = _findings(slip)
         if args.format == "json":
             print(json.dumps(
                 {"label": slip.label, "net": str(slip.effective_net()),
@@ -167,11 +169,7 @@ def main(argv=None):
     findings = []
     for slip, name in ((old, report.old_label or "last month"),
                        (new, report.new_label or "this month")):
-        slip_findings = check_arithmetic(slip)
-        pf = check_pf(slip)
-        if pf:
-            slip_findings = slip_findings + [pf]
-        findings.extend((name, f) for f in slip_findings)
+        findings.extend((name, f) for f in _findings(slip))
     if args.format == "json":
         print(json.dumps(_report_dict(report, findings), indent=2))
     else:

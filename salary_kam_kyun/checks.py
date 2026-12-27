@@ -1,17 +1,25 @@
-"""Sanity checks on a single payslip: arithmetic and the PF pattern.
+"""Sanity checks on a single payslip: arithmetic, PF and ESI patterns.
 
-The PF check never declares a legal violation. It only says which common
-pattern the deduction matches: 12% of (Basic + DA) capped at the old
+The checks never declare a legal violation. They only say which common
+pattern a deduction matches. PF: 12% of (Basic + DA) capped at the old
 Rs 15,000 ceiling, capped at the new Rs 25,000 ceiling (from 17 Sep 2026),
-or 12% of full Basic + DA. "unknown" means: ask payroll.
+or 12% of full Basic + DA. ESI: the employee's 0.75% share on gross
+wages (the long-standing payroll practice) or on "wages" as the Code on
+Social Security defines them since 21 Nov 2025 (total pay minus HRA,
+conveyance, overtime and similar exclusions, never below half of total
+pay). "unknown" means: ask payroll.
 """
 
+import math
 from dataclasses import dataclass
 from decimal import Decimal
 
 OLD_CEILING = Decimal("15000")
 NEW_CEILING = Decimal("25000")
 PF_RATE = Decimal("0.12")
+ESI_RATE = Decimal("0.0075")        # employee share; employer pays 3.25%
+ESI_EMPLOYER_RATE = Decimal("0.0325")
+ESI_CEILING = Decimal("21000")      # coverage up to this monthly wage
 TOLERANCE = Decimal("2")  # payroll rounds to whole rupees
 
 
@@ -71,6 +79,65 @@ def check_pf(slip):
             f"(Rs 1,800 / Rs 3,000). Ask payroll how it was calculated.")
     return Finding("ok", f"PF Rs {pf:,.0f} = {PATTERN_WORDS[pattern]}. That is a "
                          "normal pattern.")
+
+
+# Earnings the Code on Social Security leaves out of "wages" that a
+# payslip names plainly enough to recognise. Anything else stays in.
+_ESI_EXCLUDED = ("HRA", "Conveyance", "Overtime")
+
+
+def esi_wage_bases(slip):
+    """(gross, code_wages) — the two amounts payrolls apply 0.75% to."""
+    gross = slip.computed_gross()
+    excluded = sum((slip.earnings.get(name, Decimal("0"))
+                    for name in _ESI_EXCLUDED), Decimal("0"))
+    # Code wages are never below half of total pay (the 50% add-back).
+    code_wages = max(gross - excluded, gross / 2)
+    return gross, code_wages
+
+
+def _esi_expected(wages):
+    # Each share is rounded up to the next rupee.
+    return Decimal(math.ceil(wages * ESI_RATE))
+
+
+def check_esi(slip):
+    esi = slip.deductions.get("ESI")
+    if esi is None:
+        return None
+    gross, code_wages = esi_wage_bases(slip)
+    if gross == 0:
+        return Finding("warn", "ESI is deducted but no earning lines were "
+                               "found, so the 0.75% check could not run.")
+    on_gross = _esi_expected(gross)
+    on_code = _esi_expected(code_wages)
+    if _close(esi, on_gross):
+        pattern = f"0.75% of your gross pay (Rs {gross:,.0f})"
+    elif _close(esi, on_code):
+        pattern = (f"0.75% of your wages under the new labour code "
+                   f"(Rs {code_wages:,.0f} — total pay without HRA, "
+                   "conveyance and overtime, at least half of total pay)")
+    else:
+        hint = ""
+        combined = Decimal(math.ceil(gross * (ESI_RATE + ESI_EMPLOYER_RATE)))
+        if _close(esi, combined):
+            hint = (" It is close to 4% of gross — your 0.75% plus the "
+                    "employer's 3.25% together. The employer's share "
+                    "should not come out of your salary.")
+        return Finding(
+            "warn",
+            f"ESI Rs {esi:,.0f} does not match 0.75% of gross pay "
+            f"(Rs {on_gross:,.0f}) or of code wages (Rs {on_code:,.0f})."
+            f"{hint} Ask payroll how it was calculated.")
+    note = ""
+    if gross > ESI_CEILING:
+        note = (" Your gross is above the usual Rs 21,000 ESI coverage "
+                "limit; that is normal if you crossed it after the "
+                "contribution period started (April or October) — ESI "
+                "then continues until that period ends — or if the "
+                "Rs 25,000 limit for persons with disability applies.")
+    return Finding("ok", f"ESI Rs {esi:,.0f} = {pattern}. That is a "
+                         f"normal pattern.{note}")
 
 
 def check_arithmetic(slip):
